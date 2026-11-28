@@ -24,8 +24,13 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.shape.StrokeLineJoin;
 
+/**
+ * Controlador principal de la interfaz FXML.
+ * Gestiona las herramientas de dibujo, la lista de capas/objetos y los eventos del ratón en el Canvas.
+ */
 public class Controller implements Initializable {
 
+    // Referencias a los componentes gráficos definidos en el FXML
     @FXML private Canvas canvas;
     @FXML private Canvas colorsCanvas;
 
@@ -44,49 +49,53 @@ public class Controller implements Initializable {
     private GraphicsContext gc;
     private ColorPalette colorPalette;
 
+    // Lista observable que sincroniza automáticamente los dibujos con el ListView
     private final ObservableList<Stroke> strokes = FXCollections.observableArrayList();
-    private Stroke currentStroke = null;
+    private Stroke currentStroke = null; // Trazo que se está dibujando en este instante
 
+    // Variables de control para arrastrar/mover objetos ya dibujados
     private Point2D lastMousePos = null;
     private boolean isDraggingObject = false;
 
+    // Contadores para nombrar cada figura creada
     private int freehandCount = 1;
     private int lineCount = 1;
     private int rectCount = 1;
 
     @Override
     public void initialize(URL url, ResourceBundle rb) {
+        // Configuramos el contexto gráfico con bordes y uniones redondeadas
         gc = canvas.getGraphicsContext2D();
         gc.setLineCap(StrokeLineCap.ROUND);
         gc.setLineJoin(StrokeLineJoin.ROUND);
 
-        // Spinner d'ample
+        // Configuramos el selector numérico de grosor (mínimo 1, máximo 50, inicial 2, paso 1)
         widthSpinner.setValueFactory(new SpinnerValueFactory.DoubleSpinnerValueFactory(1.0, 50.0, 2.0, 1.0));
 
-        // ColorPickers inicials
+        // Colores por defecto: trazo negro y relleno transparente
         strokeColorPicker.setValue(Color.BLACK);
         fillColorPicker.setValue(Color.TRANSPARENT);
 
-        // Paleta
+        // Inicializamos la paleta visual de lápices y la sincronizamos con el ColorPicker
         colorPalette = new ColorPalette(colorsCanvas);
         strokeColorPicker.valueProperty().addListener((obs, oldVal, newVal) -> {
             colorPalette.setSelectedColor(newVal);
         });
 
-        // Llista d'objectes
+        // Vinculamos la lista de trazos al ListView y escuchamos cambios de selección
         objectsListView.setItems(strokes);
         objectsListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            deleteButton.setDisable(newVal == null);
+            deleteButton.setDisable(newVal == null); // Habilita el botón borrar solo si hay algo seleccionado
             redraw();
         });
 
-        // Al canviar d'eina, desmarquem l'objecte seleccionat
+        // Al cambiar de herramienta de dibujo, quitamos la selección actual en la lista
         toolGroup.selectedToggleProperty().addListener((obs, oldVal, newVal) -> {
             objectsListView.getSelectionModel().clearSelection();
             redraw();
         });
 
-        // Esdeveniments del Canvas
+        // Registramos los eventos de ratón sobre el lienzo principal
         canvas.setOnMousePressed(this::onMousePressed);
         canvas.setOnMouseDragged(this::onMouseDragged);
         canvas.setOnMouseReleased(this::onMouseReleased);
@@ -106,13 +115,17 @@ public class Controller implements Initializable {
         return fillColorPicker.getValue();
     }
 
+    /**
+     * Se ejecuta al pulsar el botón izquierdo del ratón sobre el lienzo.
+     * Decide si el usuario quiere mover un objeto ya seleccionado o empezar a dibujar uno nuevo.
+     */
     private void onMousePressed(MouseEvent event) {
         if (event.getButton() != MouseButton.PRIMARY) return;
 
         Point2D mousePos = new Point2D(event.getX(), event.getY());
         Stroke selectedStroke = objectsListView.getSelectionModel().getSelectedItem();
 
-        // Si hi ha un objecte seleccionat i cliquem dins del seu requadre -> Mode Moure
+        // Si hay un objeto seleccionado y se hace clic dentro de su área -> Activamos modo Mover
         if (selectedStroke != null) {
             Bounds bounds = selectedStroke.getBoundingBox();
             if (bounds.contains(mousePos)) {
@@ -122,7 +135,7 @@ public class Controller implements Initializable {
             }
         }
 
-        // Mode Dibuix nou
+        // Si no se está moviendo nada -> Iniciamos el dibujo de una nueva figura
         isDraggingObject = false;
         objectsListView.getSelectionModel().clearSelection();
 
@@ -142,9 +155,13 @@ public class Controller implements Initializable {
         redraw();
     }
 
+    /**
+     * Se ejecuta continuamente mientras se mueve el ratón con el botón pulsado.
+     */
     private void onMouseDragged(MouseEvent event) {
         Point2D mousePos = new Point2D(event.getX(), event.getY());
 
+        // Si estamos en modo Mover, desplazamos el objeto seleccionado según la diferencia de coordenadas
         if (isDraggingObject) {
             Stroke selectedStroke = objectsListView.getSelectionModel().getSelectedItem();
             if (selectedStroke != null && lastMousePos != null) {
@@ -159,6 +176,7 @@ public class Controller implements Initializable {
 
         if (currentStroke == null) return;
 
+        // Actualizamos la figura en curso (previsualización)
         if (lineRadio.isSelected() || rectRadio.isSelected()) {
             currentStroke.updateLastPoint(mousePos.getX(), mousePos.getY());
         } else {
@@ -168,6 +186,9 @@ public class Controller implements Initializable {
         redraw();
     }
 
+    /**
+     * Se ejecuta al soltar el botón del ratón. Guarda definitivamente la figura creada.
+     */
     private void onMouseReleased(MouseEvent event) {
         if (isDraggingObject) {
             isDraggingObject = false;
@@ -177,11 +198,14 @@ public class Controller implements Initializable {
 
         if (currentStroke == null) return;
 
-        strokes.add(currentStroke);
+        strokes.add(currentStroke); // Añade la figura a la lista (y al ListView)
         currentStroke = null;
         redraw();
     }
 
+    /**
+     * Elimina el objeto seleccionado en el ListView.
+     */
     @FXML
     private void onDeleteSelected() {
         Stroke selected = objectsListView.getSelectionModel().getSelectedItem();
@@ -192,30 +216,34 @@ public class Controller implements Initializable {
         }
     }
 
+    /**
+     * Redibuja todo el lienzo desde cero: fondo blanco, objetos guardados, previsualización y marco de selección.
+     */
     private void redraw() {
+        // 1. Limpiamos el fondo pintándolo de blanco
         gc.setFill(Color.WHITE);
         gc.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
 
-        // Dibuixar objectes desats
+        // 2. Dibujamos todas las figuras guardadas en orden
         for (Stroke s : strokes) {
             s.draw(gc);
         }
 
-        // Dibuixar previsualització
+        // 3. Dibujamos la figura que se está trazando actualmente (si existe)
         if (currentStroke != null) {
             currentStroke.draw(gc);
         }
 
-        // Dibuixar requadre discontinu sobre l'objecte seleccionat
+        // 4. Si hay un objeto seleccionado en la lista, dibujamos su recuadro azul discontinuo
         Stroke selected = objectsListView.getSelectionModel().getSelectedItem();
         if (selected != null) {
             Bounds b = selected.getBoundingBox();
-            gc.save();
+            gc.save(); // Guardamos el estado del pincel para no afectar a futuros trazos
             gc.setStroke(Color.BLUE);
             gc.setLineWidth(1.5);
             gc.setLineDashes(6.0, 4.0);
             gc.strokeRect(b.getMinX(), b.getMinY(), b.getWidth(), b.getHeight());
-            gc.restore();
+            gc.restore(); // Restauramos el pincel normal
         }
     }
 }

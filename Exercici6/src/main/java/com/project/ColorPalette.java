@@ -5,14 +5,19 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
 
+/**
+ * Componente gráfico personalizado dibujado sobre un Canvas que muestra
+ * una fila de lápices de colores interactivos.
+ */
 public class ColorPalette {
 
-    // Llista de colors principals
+    // Colores disponibles en la paleta
     private static final Color[] COLORS = {
         Color.BLACK, Color.RED, Color.ORANGE, Color.YELLOW, 
         Color.GREEN, Color.CYAN, Color.BLUE, Color.PURPLE
     };
 
+    // Dimensiones en píxeles de cada lápiz dibujado
     private static final double PENCIL_WIDTH = 16;
     private static final double BODY_HEIGHT = 45;
     private static final double TIP_HEIGHT = 15;
@@ -26,6 +31,7 @@ public class ColorPalette {
         this.canvas = canvas;
         this.gc = canvas.getGraphicsContext2D();
 
+        // Registramos el evento de clic sobre el canvas de colores y dibujamos la paleta inicial
         canvas.setOnMouseClicked(this::onMouseClicked);
         draw();
     }
@@ -39,19 +45,28 @@ public class ColorPalette {
         draw();
     }
 
+    /**
+     * Calcula la posición horizontal (X) del lápiz según su índice.
+     */
     private double getPencilX(int index) {
         return 5 + index * SPACING;
     }
 
+    /**
+     * Calcula la posición vertical (Y) del lápiz.
+     * Si el lápiz corresponde al color activo, se dibuja 15 píxeles más arriba para destacarlo.
+     */
     private double getPencilY(int index) {
         double baseY = canvas.getHeight() - BODY_HEIGHT - TIP_HEIGHT - 5;
-        // Si és el color seleccionat, s'eleva cap amunt
         if (COLORS[index].equals(selectedColor)) {
             return baseY - 15;
         }
         return baseY;
     }
 
+    /**
+     * Comprueba si el usuario ha hecho clic dentro del área de alguno de los lápices.
+     */
     private void onMouseClicked(MouseEvent event) {
         double clickX = event.getX();
         double clickY = event.getY();
@@ -61,7 +76,6 @@ public class ColorPalette {
             double py = getPencilY(i);
             double totalHeight = BODY_HEIGHT + TIP_HEIGHT;
 
-            // Comprovar si el clic cau dins de l'àrea del llapis
             if (clickX >= px && clickX <= px + PENCIL_WIDTH &&
                 clickY >= py && clickY <= py + totalHeight) {
                 selectedColor = COLORS[i];
@@ -71,17 +85,20 @@ public class ColorPalette {
         }
     }
 
+    /**
+     * Limpia el canvas y dibuja cada lápiz compuesto por punta de madera, mina y cuerpo.
+     */
     public void draw() {
         gc.clearRect(0, 0, canvas.getWidth(), canvas.getHeight());
 
-        Color woodColor = Color.web("#d7a15c"); // Color fusta de la punta
+        Color woodColor = Color.web("#d7a15c");
 
         for (int i = 0; i < COLORS.length; i++) {
             double x = getPencilX(i);
             double y = getPencilY(i);
             Color color = COLORS[i];
 
-            // 1. Punta de fusta (triangle)
+            // 1. Punta de madera (triángulo)
             gc.setFill(woodColor);
             gc.fillPolygon(
                 new double[]{ x, x + PENCIL_WIDTH / 2.0, x + PENCIL_WIDTH },
@@ -89,7 +106,7 @@ public class ColorPalette {
                 3
             );
 
-            // 2. Mina del llapis (triangle petit superior)
+            // 2. Mina de color en el extremo superior de la punta (triángulo pequeño)
             gc.setFill(color);
             gc.fillPolygon(
                 new double[]{ x + 4, x + PENCIL_WIDTH / 2.0, x + PENCIL_WIDTH - 4 },
@@ -97,11 +114,11 @@ public class ColorPalette {
                 3
             );
 
-            // 3. Cos del llapis (rectangle de color)
+            // 3. Cuerpo principal del lápiz (rectángulo)
             gc.setFill(color);
             gc.fillRect(x, y + TIP_HEIGHT, PENCIL_WIDTH, BODY_HEIGHT);
 
-            // Contorn general per definir el llapis
+            // 4. Contorno gris oscuro para definir los bordes del lápiz
             gc.setStroke(Color.DARKGRAY);
             gc.setLineWidth(1);
             gc.strokeRect(x, y + TIP_HEIGHT, PENCIL_WIDTH, BODY_HEIGHT);
